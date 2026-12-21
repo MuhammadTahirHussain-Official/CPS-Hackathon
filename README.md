@@ -16,7 +16,7 @@ Patients nod, go home, and take the medicine wrong. SayBack checks that they und
 - **Show with pills:** patients who can't speak, hear or read answer by placing pills on the day.
 - **Take-home QR:** the plan opens on the patient's phone in their language, with voice and a dose tracker. The plan stays in the link and is never sent to a server.
 - **Clinic insights:** shows which instructions are misunderstood most. Kept on the clinic's device, with no patient details.
-- **Works offline** after the first visit. Voice input may still need internet, depending on the browser.
+- **Works offline** after the first visit. Reading new photos and voice input may still need internet; entering by hand and answering with pills do not.
 
 ## Why it is safe
 

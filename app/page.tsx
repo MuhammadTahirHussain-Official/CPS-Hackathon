@@ -136,7 +136,7 @@ export default function Page() {
       setPhoto(jpg);
       const sample = src === SAMPLE;
       const late = new Promise<Rx>((ok, no) => setTimeout(() => (sample ? ok(draftFromText(SAMPLE_TEXT)) : no(new Error("slow"))), sample ? 8_000 : 60_000));
-      const next = await Promise.race([readLabel(jpg), late]);
+      const next = await Promise.race([sample ? readLabel(jpg).catch(() => draftFromText(SAMPLE_TEXT)) : readLabel(jpg), late]);
       if (mine !== session.current) return;
       setRx(next);
       setNotice(isComplete(next) ? "" : "Please fill in what's missing.");
