@@ -1,5 +1,7 @@
 # SayBack
 
+**Live demo:** https://muhammadtahirhussain-official.github.io/CPS-Hackathon/
+
 Patients nod, go home, and take the medicine wrong. SayBack checks that they understood **before they leave**.
 
 1. **Scan** the medicine label
@@ -25,6 +27,8 @@ npm test
 
 Open http://localhost:3100. No key is needed: labels are read on the device and answers use the built-in checker.
 For handwriting and freer speech, copy `.env.example` to `.env.local` and add an Anthropic API key.
+
+The live demo is a static copy without the AI routes. To run those online, import this repo into Vercel and set `ANTHROPIC_API_KEY`.
 
 Voice input needs Chrome, Edge or Safari. Typing works everywhere.
 

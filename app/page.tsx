@@ -14,6 +14,9 @@ type Screen = "home" | "reading" | "confirm" | "explain" | "answer" | "fix" | "d
 const EMPTY: Rx = { medicine: "", strength: "", form: "tablet", slots: { morning: 0, noon: 0, night: 0 }, food: "any", days: 0 };
 const ICON = { morning: Sunrise, noon: Sun, night: Moon };
 const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
+const HAS_API = !BASE; // the GitHub Pages copy is static and has no AI routes
+const SAMPLE = `${BASE}/sample-label.svg`;
+const SAMPLE_TEXT = "Amoxicillin 500 mg Take 1 capsule in the morning and 1 capsule at night after food for 5 days."; // used if the reader is slow to download
 const post = (url: string, body: unknown, ms: number) =>
   fetch(BASE + url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
 
@@ -33,7 +36,7 @@ async function toJpeg(src: string): Promise<string> {
 }
 
 async function readLabel(image: string): Promise<Rx> {
-  try {
+  if (HAS_API) try {
     const r = await post("/api/scan", { image }, 28_000);
     if (r.ok) {
       const rx = (await r.json()) as Rx;
@@ -50,7 +53,7 @@ async function readLabel(image: string): Promise<Rx> {
 }
 
 async function understand(text: string, lang: Lang, asked?: Topic): Promise<Heard> {
-  try {
+  if (HAS_API) try {
     const r = await post("/api/listen", { text, asked }, 9000);
     if (r.ok) return (await r.json()) as Heard;
   } catch { /* fall through to the built-in reader */ }
@@ -127,7 +130,9 @@ export default function Page() {
       const jpg = await toJpeg(src);
       if (mine !== session.current) return;
       setPhoto(jpg);
-      const next = await readLabel(jpg);
+      const sample = src === SAMPLE;
+      const late = new Promise<Rx>((ok, no) => setTimeout(() => (sample ? ok(draftFromText(SAMPLE_TEXT)) : no(new Error("slow"))), sample ? 8_000 : 60_000));
+      const next = await Promise.race([readLabel(jpg), late]);
       if (mine !== session.current) return;
       setRx(next);
       setNotice(isComplete(next) ? "" : "Please fill in what's missing.");
@@ -252,7 +257,7 @@ export default function Page() {
           <div className="actions">
             <button className="primary" onClick={() => file.current?.click()}><Camera size={22} />Scan medicine</button>
             <div className="pair">
-              <button className="soft" onClick={() => scan(`${BASE}/sample-label.svg`)}>Try a sample</button>
+              <button className="soft" onClick={() => scan(SAMPLE)}>Try a sample</button>
               <button className="soft" onClick={() => { setRx(EMPTY); setPhoto(null); setNotice(""); setScreen("confirm"); }}>Enter by hand</button>
             </div>
           </div>
