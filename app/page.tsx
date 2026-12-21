@@ -13,8 +13,9 @@ import { LANGS, WORDS, langOf, linesFor, type Line } from "@/lib/words";
 type Screen = "home" | "reading" | "confirm" | "explain" | "answer" | "fix" | "done" | "staff";
 const EMPTY: Rx = { medicine: "", strength: "", form: "tablet", slots: { morning: 0, noon: 0, night: 0 }, food: "any", days: 0 };
 const ICON = { morning: Sunrise, noon: Sun, night: Moon };
+const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
 const post = (url: string, body: unknown, ms: number) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+  fetch(BASE + url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
 
 async function toJpeg(src: string): Promise<string> {
   const img = new Image();
@@ -251,7 +252,7 @@ export default function Page() {
           <div className="actions">
             <button className="primary" onClick={() => file.current?.click()}><Camera size={22} />Scan medicine</button>
             <div className="pair">
-              <button className="soft" onClick={() => scan("/sample-label.svg")}>Try a sample</button>
+              <button className="soft" onClick={() => scan(`${BASE}/sample-label.svg`)}>Try a sample</button>
               <button className="soft" onClick={() => { setRx(EMPTY); setPhoto(null); setNotice(""); setScreen("confirm"); }}>Enter by hand</button>
             </div>
           </div>
