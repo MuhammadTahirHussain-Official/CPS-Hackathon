@@ -1,0 +1,5 @@
+:HL["/CPS-Hackathon/_next/static/chunks/3u33nbrt_8c19.css","style"]
+:HL["/CPS-Hackathon/_next/static/media/4032351b19cb998e-s.p.19g-lkcx7iw64.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/CPS-Hackathon/_next/static/media/cb4b92673aedbbad-s.p.0-95eo-012xnf.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"vaUGqUf-TnlP8rL0oMSVo","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
