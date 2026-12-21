@@ -10,6 +10,14 @@ Patients nod, go home, and take the medicine wrong. SayBack checks that they und
 4. **Patient says it back**
 5. Correct: picture schedule and reminders. Still wrong: staff are called over.
 
+## What makes it different
+
+- **Hands-free:** explains, asks, then listens by itself.
+- **Show with pills:** patients who can't speak, hear or read answer by placing pills on the day.
+- **Take-home QR:** the plan opens on the patient's phone in their language, with voice and a dose tracker. The plan stays in the link and is never sent to a server.
+- **Clinic insights:** shows which instructions are misunderstood most. Kept on the clinic's device, with no patient details.
+- **Works offline** after the first visit. Voice input may still need internet, depending on the browser.
+
 ## Why it is safe
 
 - Nothing reaches a patient until staff approve it.
@@ -35,7 +43,7 @@ Voice input needs Chrome, Edge or Safari. Typing works everywhere.
 ## Limits
 
 This is a prototype, not a medical device. It handles one medicine at a time, tablets and capsules only.
-It stores no patient data. The browser's speech service may process audio online, and photos go to Anthropic only if a key is set.
+It stores no patient identity: only medicine names and results for insights, on the device. The browser's speech service may process audio online, and photos go to Anthropic only if a key is set.
 Translations need review by native-speaking clinicians before real use.
 
 ## Built with

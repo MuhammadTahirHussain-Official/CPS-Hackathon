@@ -19,6 +19,8 @@ type Words = {
   askFor: Record<Topic, string>;
   right: string; almost: string; again: string; staff: string;
   ready: string; tap: string; listening: string; type: string; hear: string; remind: string;
+  speak: string; show: string; finish: string;
+  scan: string; tapTaken: string; complete: string;
 };
 
 export const WORDS: Record<Lang, Words> = {
@@ -32,7 +34,9 @@ export const WORDS: Record<Lang, Words> = {
     ask: "Now you tell me. How will you take it?",
     askFor: { slots: "How many, and when?", food: "Before or after food?", days: "For how many days?" },
     right: "That's right!", almost: "Almost. Listen again.", again: "Please say that again.", staff: "Someone will help you now.",
-    ready: "I'm ready", tap: "Tap to speak", listening: "Listening", type: "Type instead", hear: "Hear again", remind: "Add reminders",
+    ready: "I'm ready", tap: "Tap to speak", listening: "Listening", type: "Type", hear: "Hear again", remind: "Add reminders",
+    speak: "Speak", show: "Show with pills", finish: "This is my answer",
+    scan: "Scan to take it home", tapTaken: "Tap when taken", complete: "All done!",
   },
   ur: {
     slot: { morning: "صبح", noon: "دوپہر", night: "رات" },
@@ -44,7 +48,9 @@ export const WORDS: Record<Lang, Words> = {
     ask: "اب آپ بتائیں، آپ یہ دوا کیسے لیں گے؟",
     askFor: { slots: "کتنی، اور کس وقت؟", food: "کھانے سے پہلے یا بعد میں؟", days: "کتنے دن تک؟" },
     right: "بالکل ٹھیک!", almost: "تقریباً ٹھیک۔ دوبارہ سنیں۔", again: "براہِ کرم دوبارہ بتائیں۔", staff: "عملہ ابھی آپ کی مدد کرے گا۔",
-    ready: "میں تیار ہوں", tap: "بولنے کے لیے دبائیں", listening: "سن رہا ہے", type: "لکھ کر بتائیں", hear: "دوبارہ سنیں", remind: "یاد دہانی لگائیں",
+    ready: "میں تیار ہوں", tap: "بولنے کے لیے دبائیں", listening: "سن رہا ہے", type: "لکھیں", hear: "دوبارہ سنیں", remind: "یاد دہانی لگائیں",
+    speak: "بولیں", show: "گولیوں سے دکھائیں", finish: "یہ میرا جواب ہے",
+    scan: "اپنے فون سے اسکین کریں", tapTaken: "دوا لینے کے بعد دبائیں", complete: "مکمل!",
   },
   hi: {
     slot: { morning: "सुबह", noon: "दोपहर", night: "रात" },
@@ -56,7 +62,9 @@ export const WORDS: Record<Lang, Words> = {
     ask: "अब आप बताइए, आप यह दवा कैसे लेंगे?",
     askFor: { slots: "कितनी, और किस समय?", food: "खाने से पहले या बाद में?", days: "कितने दिन तक?" },
     right: "बिल्कुल सही!", almost: "लगभग सही। फिर से सुनिए।", again: "कृपया फिर से बताइए।", staff: "स्टाफ अभी आपकी मदद करेगा।",
-    ready: "मैं तैयार हूँ", tap: "बोलने के लिए दबाएँ", listening: "सुन रहा है", type: "लिखकर बताएँ", hear: "फिर से सुनें", remind: "रिमाइंडर लगाएँ",
+    ready: "मैं तैयार हूँ", tap: "बोलने के लिए दबाएँ", listening: "सुन रहा है", type: "लिखें", hear: "फिर से सुनें", remind: "रिमाइंडर लगाएँ",
+    speak: "बोलें", show: "गोलियों से दिखाएँ", finish: "यह मेरा जवाब है",
+    scan: "अपने फ़ोन से स्कैन करें", tapTaken: "दवा लेने के बाद दबाएँ", complete: "पूरा हुआ!",
   },
   es: {
     slot: { morning: "Mañana", noon: "Tarde", night: "Noche" },
@@ -69,6 +77,8 @@ export const WORDS: Record<Lang, Words> = {
     askFor: { slots: "¿Cuántas y cuándo?", food: "¿Antes o después de comer?", days: "¿Durante cuántos días?" },
     right: "¡Correcto!", almost: "Casi. Escuche de nuevo.", again: "Por favor, dígalo otra vez.", staff: "Alguien le ayudará ahora.",
     ready: "Empezar", tap: "Toque para hablar", listening: "Escuchando", type: "Escribir", hear: "Oír de nuevo", remind: "Añadir avisos",
+    speak: "Hablar", show: "Mostrar con pastillas", finish: "Esta es mi respuesta",
+    scan: "Escanee con su teléfono", tapTaken: "Toque al tomarla", complete: "¡Completado!",
   },
 };
 

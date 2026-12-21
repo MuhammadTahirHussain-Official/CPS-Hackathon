@@ -1,18 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bell, CalendarDays, Camera, Check, Hand, Keyboard, Mic, Minus, Moon, Plus, RotateCcw, SendHorizontal, Sun, Sunrise, Utensils, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, CalendarDays, Camera, HandHelping, Minus, Plus, ChartNoAxesColumn, Check, Hand, Keyboard, Mic, RotateCcw, SendHorizontal, Sunrise, Utensils, Volume2, VolumeX } from "lucide-react";
+import { Insights, Pills, Qr, TakeHome, Tile, type TileState } from "./parts";
 import { blank, check, forget, merge, type Memory, type Result } from "@/lib/check";
-import { downloadReminders } from "@/lib/calendar";
 import { draftFromText, isComplete } from "@/lib/ocr";
 import { parseAnswer } from "@/lib/parse";
+import { decodePlan, encodePlan, type Plan } from "@/lib/plan";
 import { canListen, hush, listen, say } from "@/lib/speech";
-import { SLOTS, type Food, type Heard, type Lang, type Rx, type Slot, type Topic } from "@/lib/types";
+import { SLOTS, type Food, type Heard, type Lang, type Rx, type Topic } from "@/lib/types";
+import { saveVisit } from "@/lib/visits";
 import { LANGS, WORDS, langOf, linesFor, type Line } from "@/lib/words";
 
-type Screen = "home" | "reading" | "confirm" | "explain" | "answer" | "fix" | "done" | "staff";
+type Screen = "home" | "reading" | "confirm" | "explain" | "answer" | "fix" | "done" | "staff" | "insights" | "plan";
 const EMPTY: Rx = { medicine: "", strength: "", form: "tablet", slots: { morning: 0, noon: 0, night: 0 }, food: "any", days: 0 };
-const ICON = { morning: Sunrise, noon: Sun, night: Moon };
 const BASE = process.env.NEXT_PUBLIC_BASE ?? "";
 const HAS_API = !BASE; // the GitHub Pages copy is static and has no AI routes
 const SAMPLE = `${BASE}/sample-label.svg`;
@@ -60,28 +61,6 @@ async function understand(text: string, lang: Lang, asked?: Topic): Promise<Hear
   return parseAnswer(text, lang, asked);
 }
 
-const Pills = ({ n }: { n: number }) => (
-  <span className="pills" aria-hidden>{Array.from({ length: Math.min(3, Math.ceil(n)) }, (_, i) => <i key={i} className="pill" />)}</span>
-);
-
-type TileState = "due" | "off" | "blank" | "ok" | "wrong";
-function Tile({ slot, n, label, state, live, onStep }: { slot: Slot; n: number; label: string; state: TileState; live?: boolean; onStep?: (d: number) => void }) {
-  const Icon = ICON[slot];
-  return (
-    <div className={`tile ${slot} ${state} ${live ? "live" : ""}`}>
-      <Icon size={26} aria-hidden />
-      <span className="tile-label">{label}</span>
-      <div className="tile-dose">{state === "blank" ? <span className="q">?</span> : n ? <><Pills n={n} /><b className="num">{n}</b></> : <span className="dash">–</span>}</div>
-      {onStep && (
-        <div className="step">
-          <button aria-label={`Fewer, ${label}`} disabled={!n} onClick={() => onStep(-1)}><Minus size={18} /></button>
-          <button aria-label={`More, ${label}`} disabled={n === 3} onClick={() => onStep(1)}><Plus size={18} /></button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function Page() {
   const [screen, setScreen] = useState<Screen>("home");
   const [rx, setRx] = useState<Rx>(EMPTY);
@@ -98,11 +77,16 @@ export default function Page() {
   const [rounds, setRounds] = useState(0);
   const [heard, setHeard] = useState("");
   const [mic, setMic] = useState<"idle" | "on" | "busy">("idle");
-  const [typing, setTyping] = useState(false);
+  const [mode, setMode] = useState<"speak" | "type" | "show">("speak");
+  const [shown, setShown] = useState<{ slots: Rx["slots"]; food: Heard["food"]; days: number }>({ slots: EMPTY.slots, food: null, days: 0 });
   const [draft, setDraft] = useState("");
   const rec = useRef<{ stop(): void; abort(): void } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const session = useRef(0);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [link, setLink] = useState("");
+  const mistakes = useRef(new Set<Topic>());
+  const counted = useRef(false);
 
   const w = WORDS[lang];
   const L = langOf(lang);
@@ -119,7 +103,27 @@ export default function Page() {
   }, []);
   useEffect(() => () => { hush(); rec.current?.abort(); }, []);
 
-  const goHome = () => { quiet(); setScreen("home"); setRx(EMPTY); setPhoto(null); setNotice(""); };
+  useEffect(() => {
+    const open = () => {
+      const found = decodePlan(location.hash.slice(1));
+      if (found) { setPlan(found); setScreen("plan"); }
+    };
+    open();
+    addEventListener("hashchange", open);
+    return () => removeEventListener("hashchange", open);
+  }, []);
+
+  // Offline copy: keep everything this page loaded, then let the service worker keep it fresh.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register(`${BASE}/sw.js`).then(() => navigator.serviceWorker.ready).then(async () => {
+      const cache = await caches.open("sayback");
+      const files = performance.getEntriesByType("resource").map((r) => r.name).filter((u) => u.startsWith(location.origin) && !u.includes("/api/"));
+      await Promise.allSettled([`${BASE}/`, SAMPLE, ...files].map((u) => cache.add(u)));
+    }).catch(() => { /* still works online */ });
+  }, []);
+
+  const goHome = () => { if (location.hash) history.replaceState(null, "", location.pathname); quiet(); setScreen("home"); setRx(EMPTY); setPhoto(null); setNotice(""); };
 
   async function scan(src: string) {
     const mine = ++session.current;
@@ -150,12 +154,18 @@ export default function Page() {
     setScreen(only ? "fix" : "explain");
     const lines = linesFor(rx, lang, only);
     const intro = only ? [w.almost] : [];
-    const finished = await say([...intro, ...lines.map((l) => l.text)], lang, (i) => setLine(lines[i - intro.length] ?? null), () => setMute(true));
-    if (finished) setLine(null);
+    let spoken = true;
+    const finished = await say([...intro, ...lines.map((l) => l.text)], lang, (i) => setLine(lines[i - intro.length] ?? null), () => { spoken = false; setMute(true); });
+    if (!finished) return;
+    setLine(null);
+    // Hands-free: ask as soon as the explanation ends. Without a voice, the patient sets the pace.
+    if (spoken && modeNow.current === "speak" && canListen()) ask(w.ask);
   }
 
-  function begin() {
-    setMem(blank); setResult(null); setTries(0); setRounds(0); setAsked(undefined); setTyping(!canListen());
+  function begin(again = false) {
+    if (!again) counted.current = false;
+    mistakes.current.clear();
+    setMem(blank); setResult(null); setTries(0); setRounds(0); setAsked(undefined); setMode(canListen() ? "speak" : "show");
     void explain();
   }
 
@@ -163,19 +173,29 @@ export default function Page() {
     quiet();
     setPrompt(text); setAsked(topic); setHeard(""); setDraft("");
     setScreen("answer");
-    void say([text], lang);
+    void say([text], lang).then((finished) => { if (finished && modeNow.current === "speak" && canListen()) openMic(); });
   }
 
   function startMic() {
     if (mic === "on") { rec.current?.stop(); return; }
     hush();
+    openMic();
+  }
+
+  function openMic() {
     setHeard("");
     setMic("on");
     rec.current = listen(lang, {
       text: setHeard,
-      done: (t) => { setMic("idle"); if (t.trim()) void answer(t); },
-      fail: () => { setMic("idle"); setTyping(true); },
+      done: (t) => { setMic("idle"); if (t.trim()) void latest.current(t); },
+      fail: () => { setMic("idle"); pick("show"); },
     });
+  }
+
+  function count(outcome: "first" | "retry" | "staff") {
+    if (counted.current) return;
+    counted.current = true;
+    saveVisit({ medicine: rx.medicine.trim(), outcome, wrong: [...mistakes.current] });
   }
 
   async function answer(text: string) {
@@ -186,20 +206,46 @@ export default function Page() {
     const h = await understand(text, lang, asked);
     if (mine !== session.current) return;
     setMic("idle");
+    judge(h);
+  }
+
+  function pick(m: "speak" | "type" | "show") {
+    rec.current?.abort();
+    hush();
+    setMic("idle");
+    setMode(m);
+  }
+
+  // Keep what the patient already got right, so they only redo the rest.
+  useEffect(() => {
+    if (screen !== "answer") return;
+    setShown({ slots: { morning: mem.slots?.morning ?? 0, noon: mem.slots?.noon ?? 0, night: mem.slots?.night ?? 0 }, food: mem.food, days: mem.days ?? 0 });
+  }, [screen, mem]);
+
+  function submitShown() {
+    const slots = Object.fromEntries(SLOTS.filter((s) => shown.slots[s]).map((s) => [s, shown.slots[s]]));
+    judge({ slots, food: shown.food, days: shown.days, dose: null, timesPerDay: null, unclear: false });
+  }
+
+  function judge(h: Heard) {
     const next = merge(mem, h);
     const r = check(rx, next);
     const round = rounds + 1;
     const learned = JSON.stringify(next) !== JSON.stringify(mem);
     const t = tries + (r.wrong.length || !learned ? 1 : 0);
     setRounds(round); setTries(t); setResult(r);
+    for (const topic of r.wrong) mistakes.current.add(topic);
 
     if (r.passed) {
       setMem(next);
+      setLink(`${location.origin}${location.pathname}#${encodePlan(rx, lang)}`);
       setScreen("done");
+      count(t === 0 ? "first" : "retry");
       void say([w.right], lang);
     } else if ((t >= 2 && r.wrong.length) || t >= 3 || round >= 6) {
       setMem(next);
       setScreen("staff");
+      count("staff");
       void say([w.staff], lang);
     } else if (r.wrong.length) {
       setMem(forget(next, r.wrong));
@@ -210,6 +256,12 @@ export default function Page() {
       else ask(w.again, asked);
     }
   }
+
+  // Speech callbacks outlive a render, so they always go through the newest version.
+  const latest = useRef(answer);
+  const modeNow = useRef(mode);
+  latest.current = answer;
+  modeNow.current = mode;
 
   const showsHeard = screen === "answer" || screen === "staff"; // never show the answer while asking
   const v = screen === "staff" ? WORDS.en : w;
@@ -239,11 +291,16 @@ export default function Page() {
   return (
     <main className={`app ${screen}`}>
       <header>
-        {screen === "home" ? <span className="brand"><i className="pill" />SayBack</span> : (
+        {screen === "home" || screen === "plan" ? <span className="brand"><i className="pill" />SayBack</span> : (
           <button className="icon-btn" aria-label="Start over" onClick={goHome}><ArrowLeft size={22} /></button>
         )}
+        {screen === "home" && <button className="icon-btn end" aria-label="Clinic insights" onClick={() => setScreen("insights")}><ChartNoAxesColumn size={24} /></button>}
+        {screen === "insights" && <span className="med">Clinic insights</span>}
         {patient && <span className="med">{rx.medicine} {rx.strength}</span>}
       </header>
+
+      {screen === "plan" && plan && <TakeHome key={plan.id} plan={plan} />}
+      {screen === "insights" && <Insights />}
 
       {screen === "home" && (
         <section className="home-body">
@@ -305,7 +362,7 @@ export default function Page() {
           <fieldset className="langs"><legend>Patient speaks</legend>
             {LANGS.map((l) => <button key={l.id} type="button" lang={l.id} aria-pressed={lang === l.id} onClick={() => setLang(l.id)}>{l.name}</button>)}
           </fieldset>
-          <button className="primary" disabled={!isComplete(rx)} onClick={begin}><Check size={22} />Approve</button>
+          <button className="primary" disabled={!isComplete(rx)} onClick={() => begin()}><Check size={22} />Approve</button>
         </section>
       )}
 
@@ -326,11 +383,34 @@ export default function Page() {
       {screen === "answer" && (
         <section className="talk" {...local}>
           <h2>{prompt}</h2>
-          <div className="tiles">{tiles}</div>
-          {facts}
+          {mode === "show" ? (
+            <>
+              <div className="tiles">
+                {SLOTS.map((s) => <Tile key={s} slot={s} label={w.slot[s]} n={shown.slots[s]} state={shown.slots[s] ? "due" : "off"}
+                  onStep={(d) => setShown({ ...shown, slots: { ...shown.slots, [s]: Math.min(3, Math.max(0, shown.slots[s] + d)) } })} />)}
+              </div>
+              {rx.food !== "any" && (
+                <div className="choices">
+                  {(["before", "with", "after"] as const).map((f) => <button key={f} aria-pressed={shown.food === f} onClick={() => setShown({ ...shown, food: f })}>{w.food[f]}</button>)}
+                </div>
+              )}
+              <div className="day-step">
+                <button aria-label="Fewer days" disabled={!shown.days} onClick={() => setShown({ ...shown, days: shown.days - 1 })}><Minus size={22} /></button>
+                <span><CalendarDays size={20} aria-hidden />{shown.days ? w.days(shown.days) : "?"}</span>
+                <button aria-label="More days" disabled={shown.days >= 90} onClick={() => setShown({ ...shown, days: shown.days + 1 })}><Plus size={22} /></button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="tiles">{tiles}</div>
+              {facts}
+            </>
+          )}
           <p className="line said" aria-live="polite">{heard && `“${heard}”`}</p>
           <div className="actions mic-area">
-            {typing ? (
+            {mode === "show" ? (
+              <button className="primary wide" disabled={!SLOTS.some((s) => shown.slots[s]) || !shown.days || (rx.food !== "any" && !shown.food)} onClick={submitShown}><Check size={22} />{w.finish}</button>
+            ) : mode === "type" ? (
               <form className="type" onSubmit={(e) => { e.preventDefault(); if (draft.trim() && mic === "idle") void answer(draft); }}>
                 <input autoFocus aria-label={w.type} placeholder={w.type} value={draft} maxLength={300} onChange={(e) => setDraft(e.target.value)} />
                 <button aria-label="Send" disabled={!draft.trim() || mic === "busy"}><SendHorizontal size={22} /></button>
@@ -338,10 +418,13 @@ export default function Page() {
             ) : (
               <button className={`mic ${mic}`} aria-label={mic === "on" ? w.listening : w.tap} disabled={mic === "busy"} onClick={startMic}><Mic size={40} /></button>
             )}
-            {!typing && <span className="mic-label" aria-hidden>{mic === "on" ? w.listening : w.tap}</span>}
-            <button className="ghost" onClick={() => { rec.current?.abort(); setMic("idle"); setTyping(!typing); }}>
-              {typing ? <><Mic size={18} />{w.tap}</> : <><Keyboard size={18} />{w.type}</>}
-            </button>
+            {mode === "speak" && <span className="mic-label" aria-hidden>{mic === "on" ? w.listening : w.tap}</span>}
+            <div className="ghosts">
+              <button className="ghost" onClick={() => explain()}><Volume2 size={22} />{w.hear}</button>
+              {mode !== "speak" && canListen() && <button className="ghost" onClick={() => pick("speak")}><Mic size={22} />{w.speak}</button>}
+              {mode !== "type" && <button className="ghost" onClick={() => pick("type")}><Keyboard size={22} />{w.type}</button>}
+              {mode !== "show" && <button className="ghost" onClick={() => pick("show")}><HandHelping size={22} />{w.show}</button>}
+            </div>
           </div>
         </section>
       )}
@@ -351,10 +434,9 @@ export default function Page() {
           <div className="badge good"><Check size={44} strokeWidth={3} /></div>
           <h2 className="ok-text">{w.right}</h2>
           <div className="tiles">{tiles}</div>
-          {facts}
+          <Qr url={link} label={w.scan} />
           <div className="actions">
-            <button className="primary" onClick={() => downloadReminders(rx, lang)}><Bell size={22} />{w.remind}</button>
-            <button className="soft" lang="en" dir="ltr" onClick={goHome}>Next patient</button>
+            <button className="primary" lang="en" dir="ltr" onClick={goHome}>Next patient</button>
           </div>
         </section>
       )}
@@ -367,7 +449,7 @@ export default function Page() {
           <div className="tiles">{tiles}</div>
           {facts}
           <div className="actions">
-            <button className="primary" onClick={begin}><RotateCcw size={20} />Explained, try again</button>
+            <button className="primary" onClick={() => begin(true)}><RotateCcw size={20} />Explained, try again</button>
             <button className="soft" onClick={goHome}>Next patient</button>
           </div>
         </section>

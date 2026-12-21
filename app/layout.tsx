@@ -8,6 +8,7 @@ const hindi = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--hindi
 
 export const metadata: Metadata = {
   title: "SayBack",
+  manifest: `${process.env.NEXT_PUBLIC_BASE ?? ""}/manifest.webmanifest`,
   description: "Checks that patients understood their medicine before they leave.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#E8ECF6" };

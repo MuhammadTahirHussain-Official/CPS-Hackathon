@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { parseAnswer } from "../lib/parse.ts";
 import { blank, check, forget, merge } from "../lib/check.ts";
 import { draftFromText } from "../lib/ocr.ts";
+import { decodePlan, encodePlan } from "../lib/plan.ts";
+import { DEMO, summarise } from "../lib/visits.ts";
 import type { Lang, Rx, Topic } from "../lib/types.ts";
 
 const rx: Rx = { medicine: "Amoxicillin", strength: "500 mg", form: "capsule", slots: { morning: 1, noon: 0, night: 1 }, food: "after", days: 5 };
@@ -80,3 +82,18 @@ test("reads a printed label", () => {
   assert.deepEqual(d, rx);
 });
 test("reads 1-0-1 notation", () => assert.deepEqual(draftFromText("Tab Metformin 500mg 1-0-1 after food x 30 days").slots, { morning: 1, noon: 0, night: 1 }));
+test("take-home link round-trips, any script", () => {
+  const p = decodePlan(encodePlan({ ...rx, medicine: "پیراسیٹامول" }, "ur", "abc"));
+  assert.deepEqual(p, { rx: { ...rx, medicine: "پیراسیٹامول" }, lang: "ur", id: "abc" });
+});
+test("take-home link rejects tampering", () => {
+  const enc = (d: unknown) => btoa(JSON.stringify(d));
+  for (const bad of ["", "x", enc({}), enc([1, "A", "", 0, 9, 0, 0, 0, 5, 0, "a"]), enc([1, "A", "", 0, 0, 0, 0, 0, 5, 0, "a"]), enc([1, "A", "", 0, 1, 0, 0, 0, 500, 0, "a"]), enc([1, "A", "", 0, "1", 0, 0, 0, 5, 0, "a"])])
+    assert.equal(decodePlan(bad), null);
+});
+test("insights add up", () => {
+  const s = summarise(DEMO);
+  assert.equal(s.first + s.retry + s.staff, s.total);
+  assert.equal(s.caught, s.retry + s.staff);
+  assert.equal(summarise([]).percent, 0);
+});
